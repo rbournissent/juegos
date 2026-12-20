@@ -36,6 +36,44 @@ Use these exact shared components, hooks, and conventions when adding a game to 
 - **`usePrintPageStyle(css: string)`** (`../../hooks/usePrintPageStyle`):
   - Injects a route-scoped `<style data-print-page="true">` (for `@page { size: A4 landscape|portrait; margin: ... }`) and cleans it up automatically on unmount.
 
+## Persistence (`src/utils/storage.ts`)
+
+Use the safe storage helpers for all games/tools that track scores, match state, drafts, or preferences:
+
+- `readStorage<T = unknown>(key: string): T | null` — safely reads and parses JSON; returns `null` if missing, malformed, or blocked.
+- `writeStorage<T>(key: string, value: T): void` — safely serializes and writes to `localStorage`.
+- `removeStorage(key: string): void` — safely removes the key.
+
+**Naming convention:** Use a versioned key `<slug>_state_v1` (e.g., `qwirkle_scorekeeper_v1`, `bingo90_state_v1`, `flip7_scorekeeper_v1`).
+
+```ts
+import { readStorage, writeStorage } from '../../utils/storage';
+
+const STORAGE_KEY = 'example_state_v1';
+
+interface PersistedExampleState {
+  score: number;
+  players: string[];
+}
+
+function loadState(): PersistedExampleState | null {
+  const raw = readStorage<Partial<PersistedExampleState>>(STORAGE_KEY);
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.score !== 'number' || !Number.isFinite(raw.score)) return null;
+  if (!Array.isArray(raw.players)) return null;
+  return {
+    score: raw.score,
+    players: raw.players.filter((p): p is string => typeof p === 'string'),
+  };
+}
+
+// Inside component:
+// const initial = useMemo(() => loadState(), []);
+// useEffect(() => {
+//   writeStorage<PersistedExampleState>(STORAGE_KEY, { score, players });
+// }, [score, players]);
+```
+
 ## `GameDefinition` (`src/games/types.ts`)
 
 ```ts
