@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-pictionary: 'Fredoka', system-ui, sans-serif;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-pop {
+  animation: pop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* Bingo ball radial gradients */
+.ball-radial {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f59e0b 45%, #b45309 90%);
+  box-shadow: inset -4px -4px 8px rgba(0, 0, 0, 0.4), 0 10px 20px -3px rgba(245, 158, 11, 0.35);
+}
+.ball-radial-blue {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #3b82f6 45%, #1d4ed8 90%);
+  box-shadow: inset -4px -4px 8px rgba(0, 0, 0, 0.4), 0 10px 20px -3px rgba(59, 130, 246, 0.35);
+}
+.ball-radial-green {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #10b981 45%, #047857 90%);
+  box-shadow: inset -4px -4px 8px rgba(0, 0, 0, 0.4), 0 10px 20px -3px rgba(16, 185, 129, 0.35);
+}
+.ball-radial-red {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #ef4444 45%, #b91c1c 90%);
+  box-shadow: inset -4px -4px 8px rgba(0, 0, 0, 0.4), 0 10px 20px -3px rgba(239, 68, 68, 0.35);
+}
+.ball-radial-purple {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #a855f7 45%, #6b21a8 90%);
+  box-shadow: inset -4px -4px 8px rgba(0, 0, 0, 0.4), 0 10px 20px -3px rgba(168, 85, 247, 0.35);
+}
+
+/* Pictionary A4 sheets */
+.font-pictionary {
+  font-family: var(--font-pictionary);
+}
+
+.a4-sheet-landscape {
+  width: 297mm;
+  height: 210mm;
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.18), 0 8px 10px -6px rgb(0 0 0 / 0.12);
+  margin: 0 auto;
+  padding: 8mm;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.a4-sheet-portrait {
+  width: 210mm;
+  height: 297mm;
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.18), 0 8px 10px -6px rgb(0 0 0 / 0.12);
+  margin: 0 auto 24px auto;
+  padding: 8mm;
+  box-sizing: border-box;
+  position: relative;
+  border-radius: 8px;
+}
+
+.ink-saver .tile-fill {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  border-width: 3px !important;
+}
+
+.ink-saver .board-bg {
+  background: #ffffff !important;
+  border: 3px solid #334155 !important;
+}
+
+.ink-saver .card-header-bg {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+}
+
+.cut-line {
+  border: 1.5px dashed #94a3b8;
+}
+
+.card-back-pattern {
+  background-color: #fef3c7;
+  background-image:
+    radial-gradient(#f59e0b 1.2px, transparent 1.2px),
+    radial-gradient(#f59e0b 1.2px, #fef3c7 1.2px);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+/* Piano visual toy keyboard */
+.piano-paper svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.note-active-glow {
+  filter: drop-shadow(0 0 6px rgba(14, 165, 233, 0.95));
+}
+
+.piano-chassis {
+  background: linear-gradient(180deg, #d9381e 0%, #b92b15 100%);
+  border-radius: 18px;
+  padding: 16px 14px 14px 14px;
+  box-shadow: 0 10px 25px -5px rgba(185, 43, 21, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.25);
+}
+
+.piano-wrapper {
+  position: relative;
+  display: flex;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  background: #1e293b;
+  padding: 4px 4px 6px 4px;
+  border-radius: 10px;
+}
+
+.piano-white-key {
+  position: relative;
+  flex: 1;
+  height: 152px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 85%, #e2e8f0 100%);
+  border: 1px solid #cbd5e1;
+  border-radius: 0 0 9px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 10px;
+  cursor: pointer;
+  transition: transform 0.07s ease, background 0.07s ease, box-shadow 0.07s ease;
+  box-shadow: 0 3px 4px rgba(15, 23, 42, 0.12);
+}
+
+.piano-white-key:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+}
+
+.piano-white-key.active {
+  transform: translateY(3px);
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  box-shadow: inset 0 2px 6px rgba(2, 132, 199, 0.35);
+}
+
+.piano-black-key {
+  position: absolute;
+  top: 4px;
+  width: 4.5%;
+  height: 90px;
+  background: linear-gradient(180deg, #334155 0%, #0f172a 85%, #020617 100%);
+  border-radius: 0 0 6px 6px;
+  z-index: 10;
+  cursor: pointer;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 0.07s ease, background 0.07s ease;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 5px;
+}
+
+.piano-black-key:hover {
+  background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+}
+
+.piano-black-key.active {
+  transform: translateY(2px);
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+}
+
+/* Global print rules */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-reset {
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    max-width: none !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+
+  .a4-sheet-landscape,
+  .a4-sheet-portrait {
+    box-shadow: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .a4-sheet-landscape:last-child,
+  .a4-sheet-portrait:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .card-item,
+  .printable-ticket {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
