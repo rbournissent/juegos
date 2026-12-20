@@ -1,5 +1,9 @@
 # Juegos en Familia
 
+[![Netlify Status](https://api.netlify.com/api/v1/badges/358af544-76bc-4b11-a31e-15852247c770/deploy-status)](https://app.netlify.com/projects/juegosenfamilia/deploys)
+
+**Live app:** [juegosenfamilia.netlify.app](https://juegosenfamilia.netlify.app/)
+
 A unified Spanish-language suite of family games, scorekeepers, printable A4 generators, and interactive utilities.
 
 ## Included Apps & Routes
