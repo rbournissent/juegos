@@ -72,22 +72,42 @@ export function Flip7Page() {
   );
   const [rounds, setRounds] = useState<Flip7Round[]>(initial?.rounds ?? []);
 
-  const [roundInputs, setRoundInputs] = useState<Record<string, PlayerRoundInput>>(() =>
-    buildEmptyInputs(initial?.players ?? createInitialPlayers()),
-  );
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string>(
-    () => (initial?.players ?? createInitialPlayers())[0]?.id ?? 'p-1',
-  );
+  const [roundInputs, setRoundInputs] = useState<Record<string, PlayerRoundInput>>(() => {
+    const base = buildEmptyInputs(initial?.players ?? createInitialPlayers());
+    if (initial?.roundInputs) {
+      for (const [id, input] of Object.entries(initial.roundInputs)) {
+        if (id in base) base[id] = input;
+      }
+    }
+    return base;
+  });
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => {
+    const list = initial?.players ?? createInitialPlayers();
+    if (
+      initial?.selectedPlayerId &&
+      list.some((p) => p.id === initial.selectedPlayerId)
+    ) {
+      return initial.selectedPlayerId;
+    }
+    return list[0]?.id ?? 'p-1';
+  });
 
   // Modals
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
   const [showVictoryModal, setShowVictoryModal] = useState(false);
 
-  // Persist game state
+  // Persist game state (including in-progress round draft)
   useEffect(() => {
-    saveFlip7State({ phase, targetScore, players, rounds });
-  }, [phase, targetScore, players, rounds]);
+    saveFlip7State({
+      phase,
+      targetScore,
+      players,
+      rounds,
+      roundInputs,
+      selectedPlayerId,
+    });
+  }, [phase, targetScore, players, rounds, roundInputs, selectedPlayerId]);
 
   const standings = useMemo(
     () => getStandings(players, rounds, targetScore),

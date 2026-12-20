@@ -1,3 +1,5 @@
+import { readStorage, removeStorage, writeStorage } from '../../utils/storage';
+
 export const NUMBER_CARDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 export const BONUS_MODIFIERS = [2, 4, 6, 8, 10] as const;
 export const FLIP7_REQUIRED_NUMBERS = 7;
@@ -39,6 +41,8 @@ export interface PersistedFlip7State {
   targetScore: number;
   players: Flip7Player[];
   rounds: Flip7Round[];
+  roundInputs?: Record<string, PlayerRoundInput>;
+  selectedPlayerId?: string;
 }
 
 export interface StandingEntry {
@@ -159,40 +163,87 @@ export function getStandings(
   }, []);
 }
 
-export function loadFlip7State(): PersistedFlip7State | null {
-  try {
-    const raw = localStorage.getItem(FLIP7_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PersistedFlip7State>;
-    if (
-      (parsed.phase === 'setup' || parsed.phase === 'game') &&
-      typeof parsed.targetScore === 'number' &&
-      parsed.targetScore > 0 &&
-      Array.isArray(parsed.players) &&
-      parsed.players.length >= 2 &&
-      Array.isArray(parsed.rounds)
-    ) {
-      return {
-        phase: parsed.phase,
-        targetScore: parsed.targetScore,
-        players: parsed.players,
-        rounds: parsed.rounds,
-      };
+function sanitizeRoundInput(value: unknown): PlayerRoundInput {
+  if (!value || typeof value !== 'object') return createEmptyRoundInput();
+  const raw = value as Partial<PlayerRoundInput>;
+  const validBonusSet = new Set<number>(BONUS_MODIFIERS);
+
+  const uniqueNumbers = new Set<number>();
+  if (Array.isArray(raw.numbers)) {
+    for (const n of raw.numbers) {
+      if (
+        typeof n === 'number' &&
+        Number.isInteger(n) &&
+        n >= 0 &&
+        n <= 12 &&
+        uniqueNumbers.size < FLIP7_REQUIRED_NUMBERS
+      ) {
+        uniqueNumbers.add(n);
+      }
     }
-  } catch {
-    // ignore storage errors
+  }
+
+  const uniqueBonuses = new Set<number>();
+  if (Array.isArray(raw.bonuses)) {
+    for (const b of raw.bonuses) {
+      if (typeof b === 'number' && validBonusSet.has(b)) {
+        uniqueBonuses.add(b);
+      }
+    }
+  }
+
+  return {
+    mode: raw.mode === 'manual' ? 'manual' : 'cards',
+    numbers: Array.from(uniqueNumbers).sort((a, b) => a - b),
+    hasX2: Boolean(raw.hasX2),
+    bonuses: Array.from(uniqueBonuses).sort((a, b) => a - b),
+    busted: Boolean(raw.busted),
+    manualScore: typeof raw.manualScore === 'string' ? raw.manualScore : '',
+    manualFlip7: Boolean(raw.manualFlip7),
+  };
+}
+
+export function loadFlip7State(): PersistedFlip7State | null {
+  const parsed = readStorage<Partial<PersistedFlip7State>>(FLIP7_STORAGE_KEY);
+  if (!parsed || typeof parsed !== 'object') return null;
+
+  if (
+    (parsed.phase === 'setup' || parsed.phase === 'game') &&
+    typeof parsed.targetScore === 'number' &&
+    parsed.targetScore > 0 &&
+    Array.isArray(parsed.players) &&
+    parsed.players.length >= 2 &&
+    Array.isArray(parsed.rounds)
+  ) {
+    const roundInputs: Record<string, PlayerRoundInput> = {};
+    if (parsed.roundInputs && typeof parsed.roundInputs === 'object') {
+      for (const player of parsed.players) {
+        roundInputs[player.id] = sanitizeRoundInput(parsed.roundInputs[player.id]);
+      }
+    }
+
+    const selectedPlayerId =
+      typeof parsed.selectedPlayerId === 'string' &&
+      parsed.players.some((p) => p.id === parsed.selectedPlayerId)
+        ? parsed.selectedPlayerId
+        : parsed.players[0]?.id;
+
+    return {
+      phase: parsed.phase,
+      targetScore: parsed.targetScore,
+      players: parsed.players,
+      rounds: parsed.rounds,
+      roundInputs,
+      selectedPlayerId,
+    };
   }
   return null;
 }
 
 export function saveFlip7State(state: PersistedFlip7State | null): void {
-  try {
-    if (!state) {
-      localStorage.removeItem(FLIP7_STORAGE_KEY);
-      return;
-    }
-    localStorage.setItem(FLIP7_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // ignore storage errors
+  if (!state) {
+    removeStorage(FLIP7_STORAGE_KEY);
+    return;
   }
+  writeStorage(FLIP7_STORAGE_KEY, state);
 }

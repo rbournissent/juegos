@@ -1,9 +1,192 @@
+import { readStorage, writeStorage } from '../../utils/storage';
+
 export interface BingoCard {
   id: number;
   playerName: string;
   grid: (number | null)[][];
   allNumbers: number[];
   code: number;
+}
+
+export interface LineaWinner {
+  playerName: string;
+  cardCode: number;
+  cardId: number;
+  row: number;
+  winningBall: number;
+}
+
+export interface BingoWinner {
+  playerName: string;
+  cardCode: number;
+  cardId: number;
+  winningBall: number;
+  totalBalls: number;
+}
+
+export type PendingAnnouncement =
+  | { type: 'linea'; winnerData: LineaWinner; remainingSec: number }
+  | { type: 'bingo'; winnerData: BingoWinner; remainingSec: number };
+
+export const BINGO_STORAGE_KEY = 'bingo90_state_v1';
+
+export interface PersistedBingoState {
+  drawnNumbers: number[];
+  currentBall: number | null;
+  cards: BingoCard[];
+  nextCardId: number;
+  lineaWinner: LineaWinner | null;
+  lineaAnnounced: boolean;
+  bingoWinner: BingoWinner | null;
+  pendingAnnouncement: PendingAnnouncement | null;
+  alertedMilestones: string[];
+  autoSpeed: number;
+  soundEnabled: boolean;
+  notifyMilestones: boolean;
+  notifyLinea: boolean;
+  notifyBingo: boolean;
+  graceDelay: number;
+  printMode: 'active' | 'fresh';
+  freshQuantity: number;
+  cardsPerPage: 2 | 4 | 6;
+  printTitle: string;
+}
+
+function isValidBingoCard(value: unknown): value is BingoCard {
+  if (!value || typeof value !== 'object') return false;
+  const card = value as Partial<BingoCard>;
+  if (
+    typeof card.id !== 'number' ||
+    !Number.isFinite(card.id) ||
+    typeof card.playerName !== 'string' ||
+    typeof card.code !== 'number' ||
+    !Number.isFinite(card.code) ||
+    !Array.isArray(card.allNumbers) ||
+    !card.allNumbers.every((n) => typeof n === 'number' && n >= 1 && n <= 90) ||
+    !Array.isArray(card.grid) ||
+    card.grid.length !== 3 ||
+    !card.grid.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length === 9 &&
+        row.every((cell) => cell === null || (typeof cell === 'number' && cell >= 1 && cell <= 90)),
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function loadBingoState(): PersistedBingoState | null {
+  const saved = readStorage<Partial<PersistedBingoState>>(BINGO_STORAGE_KEY);
+  if (!saved || typeof saved !== 'object') return null;
+
+  if (!Array.isArray(saved.cards) || saved.cards.length === 0) return null;
+  const cards = saved.cards.filter(isValidBingoCard);
+  if (cards.length === 0) return null;
+
+  const drawnSet = new Set<number>();
+  if (Array.isArray(saved.drawnNumbers)) {
+    for (const n of saved.drawnNumbers) {
+      if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 90) {
+        drawnSet.add(n);
+      }
+    }
+  }
+  const drawnNumbers = Array.from(drawnSet);
+  const currentBall =
+    typeof saved.currentBall === 'number' && drawnSet.has(saved.currentBall)
+      ? saved.currentBall
+      : drawnNumbers.length > 0
+        ? drawnNumbers[drawnNumbers.length - 1]
+        : null;
+
+  const maxCardId = cards.reduce((max, c) => Math.max(max, c.id), 0);
+  const nextCardId = Math.max(
+    typeof saved.nextCardId === 'number' && Number.isInteger(saved.nextCardId)
+      ? saved.nextCardId
+      : 1,
+    maxCardId + 1,
+  );
+
+  const autoSpeed =
+    typeof saved.autoSpeed === 'number' && Number.isFinite(saved.autoSpeed)
+      ? Math.min(6, Math.max(1.5, saved.autoSpeed))
+      : 3.5;
+
+  const graceDelay =
+    typeof saved.graceDelay === 'number' && Number.isFinite(saved.graceDelay)
+      ? Math.min(12, Math.max(0, Math.round(saved.graceDelay)))
+      : 6;
+
+  const cardsPerPage: 2 | 4 | 6 =
+    saved.cardsPerPage === 2 || saved.cardsPerPage === 6 ? saved.cardsPerPage : 4;
+
+  const freshQuantity =
+    saved.freshQuantity === 2 ||
+    saved.freshQuantity === 4 ||
+    saved.freshQuantity === 6 ||
+    saved.freshQuantity === 12
+      ? saved.freshQuantity
+      : 6;
+
+  const lineaWinner =
+    saved.lineaWinner &&
+    typeof saved.lineaWinner === 'object' &&
+    typeof saved.lineaWinner.playerName === 'string' &&
+    typeof saved.lineaWinner.row === 'number'
+      ? saved.lineaWinner
+      : null;
+
+  const bingoWinner =
+    saved.bingoWinner &&
+    typeof saved.bingoWinner === 'object' &&
+    typeof saved.bingoWinner.playerName === 'string' &&
+    typeof saved.bingoWinner.totalBalls === 'number'
+      ? saved.bingoWinner
+      : null;
+
+  const pendingAnnouncement =
+    saved.pendingAnnouncement &&
+    typeof saved.pendingAnnouncement === 'object' &&
+    (saved.pendingAnnouncement.type === 'linea' ||
+      saved.pendingAnnouncement.type === 'bingo') &&
+    saved.pendingAnnouncement.winnerData &&
+    typeof saved.pendingAnnouncement.remainingSec === 'number' &&
+    saved.pendingAnnouncement.remainingSec > 0
+      ? saved.pendingAnnouncement
+      : null;
+
+  return {
+    drawnNumbers,
+    currentBall,
+    cards,
+    nextCardId,
+    lineaWinner,
+    lineaAnnounced: Boolean(saved.lineaAnnounced || lineaWinner),
+    bingoWinner,
+    pendingAnnouncement,
+    alertedMilestones: Array.isArray(saved.alertedMilestones)
+      ? saved.alertedMilestones.filter((k): k is string => typeof k === 'string')
+      : [],
+    autoSpeed,
+    soundEnabled: typeof saved.soundEnabled === 'boolean' ? saved.soundEnabled : true,
+    notifyMilestones: Boolean(saved.notifyMilestones),
+    notifyLinea: typeof saved.notifyLinea === 'boolean' ? saved.notifyLinea : true,
+    notifyBingo: typeof saved.notifyBingo === 'boolean' ? saved.notifyBingo : true,
+    graceDelay,
+    printMode: saved.printMode === 'fresh' ? 'fresh' : 'active',
+    freshQuantity,
+    cardsPerPage,
+    printTitle:
+      typeof saved.printTitle === 'string' && saved.printTitle.trim().length > 0
+        ? saved.printTitle
+        : 'GRAN BINGO FAMILIAR 90',
+  };
+}
+
+export function saveBingoState(state: PersistedBingoState): void {
+  writeStorage(BINGO_STORAGE_KEY, state);
 }
 
 const COL_RANGES = [

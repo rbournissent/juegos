@@ -26,28 +26,13 @@ import {
   SoundManager,
   createBingoCard,
   getBallColorClass,
+  loadBingoState,
+  saveBingoState,
   type BingoCard,
+  type BingoWinner,
+  type LineaWinner,
+  type PendingAnnouncement,
 } from './bingoEngine';
-
-interface LineaWinner {
-  playerName: string;
-  cardCode: number;
-  cardId: number;
-  row: number;
-  winningBall: number;
-}
-
-interface BingoWinner {
-  playerName: string;
-  cardCode: number;
-  cardId: number;
-  winningBall: number;
-  totalBalls: number;
-}
-
-type PendingAnnouncement =
-  | { type: 'linea'; winnerData: LineaWinner; remainingSec: number }
-  | { type: 'bingo'; winnerData: BingoWinner; remainingSec: number };
 
 const DEFAULT_PLAYERS = ['Dante', 'Azul', 'Rodrigo'] as const;
 
@@ -59,28 +44,42 @@ export function BingoPage() {
   const { showToast, clearToasts } = useToast();
   usePrintPageStyle('@page { size: A4 portrait; margin: 8mm; }');
 
-  // Gameplay state
-  const [drawnNumbers, setDrawnNumbers] = useState<number[]>([]);
-  const [currentBall, setCurrentBall] = useState<number | null>(null);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const [autoSpeed, setAutoSpeed] = useState(3.5);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const initial = useMemo(() => loadBingoState(), []);
 
-  const [cards, setCards] = useState<BingoCard[]>(createDefaultCards);
+  // Gameplay state (always paused on reload for safety)
+  const [drawnNumbers, setDrawnNumbers] = useState<number[]>(
+    () => initial?.drawnNumbers ?? [],
+  );
+  const [currentBall, setCurrentBall] = useState<number | null>(
+    () => initial?.currentBall ?? null,
+  );
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const [autoSpeed, setAutoSpeed] = useState(initial?.autoSpeed ?? 3.5);
+  const [soundEnabled, setSoundEnabled] = useState(initial?.soundEnabled ?? true);
+
+  const [cards, setCards] = useState<BingoCard[]>(
+    () => initial?.cards ?? createDefaultCards(),
+  );
   const [newPlayerName, setNewPlayerName] = useState('');
 
   // Winners & grace countdown
-  const [lineaWinner, setLineaWinner] = useState<LineaWinner | null>(null);
+  const [lineaWinner, setLineaWinner] = useState<LineaWinner | null>(
+    () => initial?.lineaWinner ?? null,
+  );
   const [lineaModalActive, setLineaModalActive] = useState(false);
-  const [bingoWinner, setBingoWinner] = useState<BingoWinner | null>(null);
+  const [bingoWinner, setBingoWinner] = useState<BingoWinner | null>(
+    () => initial?.bingoWinner ?? null,
+  );
   const [pendingAnnouncement, setPendingAnnouncement] =
-    useState<PendingAnnouncement | null>(null);
+    useState<PendingAnnouncement | null>(() => initial?.pendingAnnouncement ?? null);
 
   // Settings
-  const [notifyMilestones, setNotifyMilestones] = useState(false);
-  const [notifyLinea, setNotifyLinea] = useState(true);
-  const [notifyBingo, setNotifyBingo] = useState(true);
-  const [graceDelay, setGraceDelay] = useState(6);
+  const [notifyMilestones, setNotifyMilestones] = useState(
+    initial?.notifyMilestones ?? false,
+  );
+  const [notifyLinea, setNotifyLinea] = useState(initial?.notifyLinea ?? true);
+  const [notifyBingo, setNotifyBingo] = useState(initial?.notifyBingo ?? true);
+  const [graceDelay, setGraceDelay] = useState(initial?.graceDelay ?? 6);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   // WakeLock state
@@ -90,20 +89,85 @@ export function BingoPage() {
 
   // Print modal
   const [showPrintModal, setShowPrintModal] = useState(false);
-  const [printMode, setPrintMode] = useState<'active' | 'fresh'>('active');
-  const [freshQuantity, setFreshQuantity] = useState(6);
-  const [cardsPerPage, setCardsPerPage] = useState<2 | 4 | 6>(4);
-  const [printTitle, setPrintTitle] = useState('GRAN BINGO FAMILIAR 90');
+  const [printMode, setPrintMode] = useState<'active' | 'fresh'>(
+    initial?.printMode ?? 'active',
+  );
+  const [freshQuantity, setFreshQuantity] = useState(initial?.freshQuantity ?? 6);
+  const [cardsPerPage, setCardsPerPage] = useState<2 | 4 | 6>(
+    initial?.cardsPerPage ?? 4,
+  );
+  const [printTitle, setPrintTitle] = useState(
+    initial?.printTitle ?? 'GRAN BINGO FAMILIAR 90',
+  );
 
   // Tracking refs
-  const alertedMilestonesRef = useRef<Set<string>>(new Set());
-  const lineaAnnouncedRef = useRef(false);
+  const alertedMilestonesRef = useRef<Set<string>>(
+    new Set(initial?.alertedMilestones ?? []),
+  );
+  const lineaAnnouncedRef = useRef(
+    Boolean(initial?.lineaAnnounced || initial?.lineaWinner),
+  );
   const autoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const graceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const nextCardIdRef = useRef(4);
+  const nextCardIdRef = useRef(initial?.nextCardId ?? 4);
   const speechTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoredToastShownRef = useRef(false);
 
   const drawnSet = useMemo(() => new Set(drawnNumbers), [drawnNumbers]);
+
+  // Notify once if an in-progress match was recovered from localStorage
+  useEffect(() => {
+    if (restoredToastShownRef.current) return;
+    restoredToastShownRef.current = true;
+    if (initial && initial.drawnNumbers.length > 0) {
+      showToast(
+        `Partida de Bingo recuperada (${initial.drawnNumbers.length}/90 bolillas).`,
+        'info',
+      );
+    }
+  }, [initial, showToast]);
+
+  // Persist Bingo state in localStorage
+  useEffect(() => {
+    saveBingoState({
+      drawnNumbers,
+      currentBall,
+      cards,
+      nextCardId: nextCardIdRef.current,
+      lineaWinner,
+      lineaAnnounced: lineaAnnouncedRef.current,
+      bingoWinner,
+      pendingAnnouncement,
+      alertedMilestones: Array.from(alertedMilestonesRef.current),
+      autoSpeed,
+      soundEnabled,
+      notifyMilestones,
+      notifyLinea,
+      notifyBingo,
+      graceDelay,
+      printMode,
+      freshQuantity,
+      cardsPerPage,
+      printTitle,
+    });
+  }, [
+    drawnNumbers,
+    currentBall,
+    cards,
+    lineaWinner,
+    bingoWinner,
+    pendingAnnouncement,
+    autoSpeed,
+    soundEnabled,
+    notifyMilestones,
+    notifyLinea,
+    notifyBingo,
+    graceDelay,
+    printMode,
+    freshQuantity,
+    cardsPerPage,
+    printTitle,
+  ]);
 
   // WakeLock helpers
   useEffect(() => {

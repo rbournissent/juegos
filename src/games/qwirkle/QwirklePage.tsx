@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy, Undo2, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../context/ToastContext';
+import { readStorage, writeStorage } from '../../utils/storage';
 
 interface Player {
   name: string;
@@ -15,26 +16,110 @@ interface HistoryEntry {
   points: number;
 }
 
+interface PersistedQwirkleState {
+  phase: 'setup' | 'game';
+  playerCount: number;
+  draftNames: string[];
+  players: Player[];
+  activePlayerIdx: number;
+  history: HistoryEntry[];
+  pointsInput: string;
+}
+
+const QWIRKLE_STORAGE_KEY = 'qwirkle_scorekeeper_v1';
 const PLAYER_COUNTS = [1, 2, 3, 4] as const;
+const DEFAULT_DRAFT_NAMES = ['Jugador 1', 'Jugador 2', 'Jugador 3', 'Jugador 4'];
+
+function loadQwirkleState(): PersistedQwirkleState | null {
+  const saved = readStorage<Partial<PersistedQwirkleState>>(QWIRKLE_STORAGE_KEY);
+  if (!saved || typeof saved !== 'object') return null;
+
+  const playerCount =
+    typeof saved.playerCount === 'number' && Number.isInteger(saved.playerCount)
+      ? Math.min(4, Math.max(1, saved.playerCount))
+      : 2;
+
+  const draftNames = Array.isArray(saved.draftNames)
+    ? DEFAULT_DRAFT_NAMES.map((fallback, idx) =>
+        typeof saved.draftNames?.[idx] === 'string' ? saved.draftNames[idx] : fallback,
+      )
+    : [...DEFAULT_DRAFT_NAMES];
+
+  const players: Player[] = Array.isArray(saved.players)
+    ? saved.players.filter(
+        (p): p is Player =>
+          Boolean(p) &&
+          typeof p.name === 'string' &&
+          typeof p.score === 'number' &&
+          Number.isFinite(p.score),
+      )
+    : [];
+
+  const phase: 'setup' | 'game' =
+    saved.phase === 'game' && players.length > 0 ? 'game' : 'setup';
+
+  const activePlayerIdx =
+    players.length > 0 &&
+    typeof saved.activePlayerIdx === 'number' &&
+    Number.isInteger(saved.activePlayerIdx)
+      ? Math.min(players.length - 1, Math.max(0, saved.activePlayerIdx))
+      : 0;
+
+  const history: HistoryEntry[] = Array.isArray(saved.history)
+    ? saved.history.filter(
+        (h): h is HistoryEntry =>
+          Boolean(h) &&
+          typeof h.playerIdx === 'number' &&
+          Number.isInteger(h.playerIdx) &&
+          h.playerIdx >= 0 &&
+          h.playerIdx < players.length &&
+          typeof h.points === 'number' &&
+          Number.isFinite(h.points),
+      )
+    : [];
+
+  return {
+    phase,
+    playerCount,
+    draftNames,
+    players,
+    activePlayerIdx,
+    history,
+    pointsInput: typeof saved.pointsInput === 'string' ? saved.pointsInput : '',
+  };
+}
 
 export function QwirklePage() {
   const { showToast } = useToast();
-  const [phase, setPhase] = useState<'setup' | 'game'>('setup');
-  const [playerCount, setPlayerCount] = useState<number>(2);
-  const [draftNames, setDraftNames] = useState<string[]>([
-    'Jugador 1',
-    'Jugador 2',
-    'Jugador 3',
-    'Jugador 4',
-  ]);
+  const initial = useMemo(() => loadQwirkleState(), []);
 
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [activePlayerIdx, setActivePlayerIdx] = useState(0);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [pointsInput, setPointsInput] = useState('');
+  const [phase, setPhase] = useState<'setup' | 'game'>(initial?.phase ?? 'setup');
+  const [playerCount, setPlayerCount] = useState<number>(initial?.playerCount ?? 2);
+  const [draftNames, setDraftNames] = useState<string[]>(
+    () => initial?.draftNames ?? [...DEFAULT_DRAFT_NAMES],
+  );
+
+  const [players, setPlayers] = useState<Player[]>(() => initial?.players ?? []);
+  const [activePlayerIdx, setActivePlayerIdx] = useState(
+    initial?.activePlayerIdx ?? 0,
+  );
+  const [history, setHistory] = useState<HistoryEntry[]>(() => initial?.history ?? []);
+  const [pointsInput, setPointsInput] = useState(initial?.pointsInput ?? '');
   const [showResetModal, setShowResetModal] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    writeStorage<PersistedQwirkleState>(QWIRKLE_STORAGE_KEY, {
+      phase,
+      playerCount,
+      draftNames,
+      players,
+      activePlayerIdx,
+      history,
+      pointsInput,
+    });
+  }, [phase, playerCount, draftNames, players, activePlayerIdx, history, pointsInput]);
 
   const maxScore = useMemo(
     () => (players.length > 0 ? Math.max(...players.map((p) => p.score)) : 0),
@@ -103,6 +188,8 @@ export function QwirklePage() {
   const confirmReset = () => {
     setShowResetModal(false);
     setPhase('setup');
+    setPlayers([]);
+    setActivePlayerIdx(0);
     setHistory([]);
     setPointsInput('');
   };
