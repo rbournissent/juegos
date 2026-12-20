@@ -22,6 +22,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../context/ToastContext';
+import { shouldNotifyRestore } from '../../utils/storage';
 import {
   BONUS_MODIFIERS,
   DEFAULT_TARGET_SCORE,
@@ -96,6 +97,20 @@ export function Flip7Page() {
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
   const [showVictoryModal, setShowVictoryModal] = useState(false);
+
+  // Notify once per browser reload if an in-progress match was recovered
+  useEffect(() => {
+    const hasMatch = Boolean(initial && initial.phase === 'game');
+    if (shouldNotifyRestore('flip7', hasMatch) && initial) {
+      const roundsCount = initial.rounds.length;
+      showToast(
+        roundsCount > 0
+          ? `Partida de Flip 7 recuperada (Ronda ${roundsCount + 1}).`
+          : 'Partida de Flip 7 recuperada.',
+        'info',
+      );
+    }
+  }, [initial, showToast]);
 
   // Persist game state (including in-progress round draft)
   useEffect(() => {

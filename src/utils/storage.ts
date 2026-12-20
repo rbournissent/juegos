@@ -27,3 +27,15 @@ export function removeStorage(key: string): void {
     // ignore storage errors
   }
 }
+
+const visitedInSession = new Set<string>();
+
+/**
+ * Returns true at most once per browser page load (survives in-app route
+ * switches and avoids React StrictMode double-toasts).
+ */
+export function shouldNotifyRestore(key: string, hasSavedMatch: boolean): boolean {
+  if (visitedInSession.has(key)) return false;
+  visitedInSession.add(key);
+  return hasSavedMatch;
+}

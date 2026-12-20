@@ -43,6 +43,7 @@ Use the safe storage helpers for all games/tools that track scores, match state,
 - `readStorage<T = unknown>(key: string): T | null` — safely reads and parses JSON; returns `null` if missing, malformed, or blocked.
 - `writeStorage<T>(key: string, value: T): void` — safely serializes and writes to `localStorage`.
 - `removeStorage(key: string): void` — safely removes the key.
+- `shouldNotifyRestore(key: string, hasSavedMatch: boolean): boolean` — returns `true` at most once per browser reload (so recovery toasts don't repeat on in-app route switches or React StrictMode double mounts).
 
 **Naming convention:** Use a versioned key `<slug>_state_v1` (e.g., `qwirkle_scorekeeper_v1`, `bingo90_state_v1`, `flip7_scorekeeper_v1`).
 

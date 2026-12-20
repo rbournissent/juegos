@@ -22,6 +22,7 @@ import { Modal } from '../../components/ui/Modal';
 import { ToggleSwitch } from '../../components/ui/ToggleSwitch';
 import { useToast } from '../../context/ToastContext';
 import { usePrintPageStyle } from '../../hooks/usePrintPageStyle';
+import { shouldNotifyRestore } from '../../utils/storage';
 import {
   SoundManager,
   createBingoCard,
@@ -111,15 +112,13 @@ export function BingoPage() {
   const graceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const nextCardIdRef = useRef(initial?.nextCardId ?? 4);
   const speechTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const restoredToastShownRef = useRef(false);
 
   const drawnSet = useMemo(() => new Set(drawnNumbers), [drawnNumbers]);
 
-  // Notify once if an in-progress match was recovered from localStorage
+  // Notify once per browser reload if an in-progress match was recovered
   useEffect(() => {
-    if (restoredToastShownRef.current) return;
-    restoredToastShownRef.current = true;
-    if (initial && initial.drawnNumbers.length > 0) {
+    const hasMatch = Boolean(initial && initial.drawnNumbers.length > 0);
+    if (shouldNotifyRestore('bingo', hasMatch) && initial) {
       showToast(
         `Partida de Bingo recuperada (${initial.drawnNumbers.length}/90 bolillas).`,
         'info',

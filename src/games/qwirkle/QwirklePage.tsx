@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../context/ToastContext';
-import { readStorage, writeStorage } from '../../utils/storage';
+import { readStorage, shouldNotifyRestore, writeStorage } from '../../utils/storage';
 
 interface Player {
   name: string;
@@ -108,6 +108,20 @@ export function QwirklePage() {
   const [showResetModal, setShowResetModal] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Notify once per browser reload if an in-progress match was recovered
+  useEffect(() => {
+    const hasMatch = Boolean(initial && initial.phase === 'game');
+    if (shouldNotifyRestore('qwirkle', hasMatch) && initial) {
+      const count = initial.history.length;
+      showToast(
+        count > 0
+          ? `Partida de Qwirkle recuperada (${count} ${count === 1 ? 'jugada' : 'jugadas'}).`
+          : 'Partida de Qwirkle recuperada.',
+        'info',
+      );
+    }
+  }, [initial, showToast]);
 
   useEffect(() => {
     writeStorage<PersistedQwirkleState>(QWIRKLE_STORAGE_KEY, {
