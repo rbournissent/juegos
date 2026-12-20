@@ -1,9 +1,10 @@
-import { Dices, Hash, Music, PencilRuler } from 'lucide-react';
+import { Dices, Hash, Music, PencilRuler, Spade } from 'lucide-react';
 import type { GameDefinition } from './types';
 import { QwirklePage } from './qwirkle/QwirklePage';
 import { PictionaryPage } from './pictionary/PictionaryPage';
 import { BingoPage } from './bingo/BingoPage';
 import { PianoPage } from './piano/PianoPage';
+import { Flip7Page } from './flip7/Flip7Page';
 
 export const GAMES: GameDefinition[] = [
   {
@@ -60,5 +61,18 @@ export const GAMES: GameDefinition[] = [
     accent: 'rose',
     supportsPrint: true,
     component: PianoPage,
+  },
+  {
+    id: 'flip7',
+    slug: 'flip7',
+    title: 'Anotador de Flip 7',
+    shortTitle: 'Flip 7',
+    description:
+      'Marcador oficial hasta 200 puntos con selector de cartas (0–12), modificadores ×2 y +2..+10, bono Flip 7 (+15) e historial.',
+    category: 'mesa',
+    tags: ['Marcador', 'Cartas', '200 pts'],
+    icon: Spade,
+    accent: 'emerald',
+    component: Flip7Page,
   },
 ];
